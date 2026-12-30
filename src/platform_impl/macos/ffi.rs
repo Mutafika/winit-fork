@@ -1,3 +1,6 @@
+// Modified in Mutafika/winit-fork: undocumented Apple APIs are only compiled in with the
+// `private-apple-apis` feature.
+
 // TODO: Upstream these
 
 #![allow(dead_code, non_snake_case, non_upper_case_globals)]
@@ -10,7 +13,9 @@ use core_foundation::string::CFStringRef;
 use core_foundation::uuid::CFUUIDRef;
 use core_graphics::base::CGError;
 use core_graphics::display::{CGDirectDisplayID, CGDisplayConfigRef};
+#[cfg(feature = "private-apple-apis")]
 use objc2::ffi::NSInteger;
+#[cfg(feature = "private-apple-apis")]
 use objc2::runtime::AnyObject;
 
 pub type CGDisplayFadeInterval = f32;
@@ -118,7 +123,9 @@ extern "C" {
     pub fn CGDisplayModeRelease(mode: CGDisplayModeRef);
 
     // Wildly used private APIs; Apple uses them for their Terminal.app.
+    #[cfg(feature = "private-apple-apis")]
     pub fn CGSMainConnectionID() -> *mut AnyObject;
+    #[cfg(feature = "private-apple-apis")]
     pub fn CGSSetWindowBackgroundBlurRadius(
         connection_id: *mut AnyObject,
         window_id: NSInteger,

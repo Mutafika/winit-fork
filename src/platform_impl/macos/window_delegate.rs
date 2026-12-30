@@ -1,3 +1,6 @@
+// Modified in Mutafika/winit-fork: undocumented Apple APIs are only compiled in with the
+// `private-apple-apis` feature.
+
 #![allow(clippy::unnecessary_cast)]
 use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
@@ -887,6 +890,14 @@ impl WindowDelegate {
         self.window().setBackgroundColor(Some(&color));
     }
 
+    #[cfg(not(feature = "private-apple-apis"))]
+    pub fn set_blur(&self, blur: bool) {
+        if blur {
+            warn!("window blur on macOS needs the `private-apple-apis` feature");
+        }
+    }
+
+    #[cfg(feature = "private-apple-apis")]
     pub fn set_blur(&self, blur: bool) {
         // NOTE: in general we want to specify the blur radius, but the choice of 80
         // should be a reasonable default.

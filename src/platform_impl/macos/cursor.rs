@@ -1,3 +1,6 @@
+// Modified in Mutafika/winit-fork: undocumented Apple APIs are only compiled in with the
+// `private-apple-apis` feature.
+
 use std::ffi::c_uchar;
 use std::slice;
 use std::sync::OnceLock;
@@ -6,6 +9,8 @@ use objc2::rc::Retained;
 use objc2::runtime::Sel;
 use objc2::{msg_send, msg_send_id, sel, ClassType};
 use objc2_app_kit::{NSBitmapImageRep, NSCursor, NSDeviceRGBColorSpace, NSImage};
+#[cfg(not(feature = "private-apple-apis"))]
+use objc2_foundation::NSUInteger;
 use objc2_foundation::{
     ns_string, NSData, NSDictionary, NSNumber, NSObject, NSObjectProtocol, NSPoint, NSSize,
     NSString,
@@ -75,6 +80,7 @@ unsafe fn try_cursor_from_selector(sel: Sel) -> Option<Retained<NSCursor>> {
     }
 }
 
+#[cfg(feature = "private-apple-apis")]
 macro_rules! def_undocumented_cursor {
     {$(
         $(#[$($m:meta)*])*
@@ -88,6 +94,7 @@ macro_rules! def_undocumented_cursor {
     )*};
 }
 
+#[cfg(feature = "private-apple-apis")]
 def_undocumented_cursor!(
     // Undocumented cursors: https://stackoverflow.com/a/46635398/5435443
     fn _helpCursor();
@@ -109,6 +116,37 @@ def_undocumented_cursor!(
     // https://bugs.eclipse.org/bugs/show_bug.cgi?id=522349
     fn busyButClickableCursor();
 );
+
+/// Documented replacements (macOS 15+) for the undocumented cursors.
+#[cfg(not(feature = "private-apple-apis"))]
+fn documented_cursor(icon: CursorIcon) -> Option<Retained<NSCursor>> {
+    // `NSCursorFrameResizePosition`
+    const TOP: NSUInteger = 1 << 0;
+    const LEFT: NSUInteger = 1 << 1;
+    const BOTTOM: NSUInteger = 1 << 2;
+    const RIGHT: NSUInteger = 1 << 3;
+    // `NSCursorFrameResizeDirections`
+    const OUTWARD: NSUInteger = 1 << 1;
+    const ALL: NSUInteger = (1 << 0) | OUTWARD;
+
+    let (position, directions) = match icon {
+        CursorIcon::ZoomIn => return unsafe { try_cursor_from_selector(sel!(zoomInCursor)) },
+        CursorIcon::ZoomOut => return unsafe { try_cursor_from_selector(sel!(zoomOutCursor)) },
+        CursorIcon::NeResize => (TOP | RIGHT, OUTWARD),
+        CursorIcon::NwResize => (TOP | LEFT, OUTWARD),
+        CursorIcon::SeResize => (BOTTOM | RIGHT, OUTWARD),
+        CursorIcon::SwResize => (BOTTOM | LEFT, OUTWARD),
+        CursorIcon::NeswResize => (TOP | RIGHT, ALL),
+        CursorIcon::NwseResize => (TOP | LEFT, ALL),
+        _ => return None,
+    };
+    let cls = NSCursor::class();
+    let sel = sel!(frameResizeCursorFromPosition:inDirections:);
+    let available: bool = unsafe { msg_send![cls, respondsToSelector: sel] };
+    available.then(|| unsafe {
+        msg_send_id![cls, frameResizeCursorFromPosition: position, inDirections: directions]
+    })
+}
 
 // Note that loading `busybutclickable` with this code won't animate
 // the frames; instead you'll just get them all in a column.
@@ -188,6 +226,11 @@ pub(crate) fn invisible_cursor() -> Retained<NSCursor> {
 }
 
 pub(crate) fn cursor_from_icon(icon: CursorIcon) -> Retained<NSCursor> {
+    #[cfg(not(feature = "private-apple-apis"))]
+    if let Some(cursor) = documented_cursor(icon) {
+        return cursor;
+    }
+
     match icon {
         CursorIcon::Default => default_cursor(),
         CursorIcon::Pointer => NSCursor::pointingHandCursor(),
@@ -206,20 +249,68 @@ pub(crate) fn cursor_from_icon(icon: CursorIcon) -> Retained<NSCursor> {
         CursorIcon::SResize => NSCursor::resizeDownCursor(),
         CursorIcon::EwResize | CursorIcon::ColResize => NSCursor::resizeLeftRightCursor(),
         CursorIcon::NsResize | CursorIcon::RowResize => NSCursor::resizeUpDownCursor(),
+        #[cfg(feature = "private-apple-apis")]
         CursorIcon::Help => _helpCursor(),
+        #[cfg(feature = "private-apple-apis")]
         CursorIcon::ZoomIn => _zoomInCursor(),
+        #[cfg(feature = "private-apple-apis")]
         CursorIcon::ZoomOut => _zoomOutCursor(),
+        #[cfg(feature = "private-apple-apis")]
         CursorIcon::NeResize => _windowResizeNorthEastCursor(),
+        #[cfg(feature = "private-apple-apis")]
         CursorIcon::NwResize => _windowResizeNorthWestCursor(),
+        #[cfg(feature = "private-apple-apis")]
         CursorIcon::SeResize => _windowResizeSouthEastCursor(),
+        #[cfg(feature = "private-apple-apis")]
         CursorIcon::SwResize => _windowResizeSouthWestCursor(),
+        #[cfg(feature = "private-apple-apis")]
         CursorIcon::NeswResize => _windowResizeNorthEastSouthWestCursor(),
+        #[cfg(feature = "private-apple-apis")]
         CursorIcon::NwseResize => _windowResizeNorthWestSouthEastCursor(),
         // This is the wrong semantics for `Wait`, but it's the same as
         // what's used in Safari and Chrome.
+        #[cfg(feature = "private-apple-apis")]
         CursorIcon::Wait | CursorIcon::Progress => busyButClickableCursor(),
         CursorIcon::Move | CursorIcon::AllScroll => webkit_move(),
         CursorIcon::Cell => webkit_cell(),
         _ => default_cursor(),
+    }
+}
+
+#[cfg(all(test, not(feature = "private-apple-apis")))]
+mod tests {
+    use super::*;
+
+    // `NSCursor::arrowCursor` needs a running application, so these look at the replacements only.
+
+    #[test]
+    fn diagonal_resize_and_zoom_cursors_have_a_public_replacement() {
+        let cls = NSCursor::class();
+        let sel = sel!(frameResizeCursorFromPosition:inDirections:);
+        let available: bool = unsafe { msg_send![cls, respondsToSelector: sel] };
+        for icon in [
+            CursorIcon::NeResize,
+            CursorIcon::NwResize,
+            CursorIcon::SeResize,
+            CursorIcon::SwResize,
+            CursorIcon::NeswResize,
+            CursorIcon::NwseResize,
+            CursorIcon::ZoomIn,
+            CursorIcon::ZoomOut,
+        ] {
+            // Before macOS 15 these fall back to the arrow.
+            assert_eq!(documented_cursor(icon).is_some(), available, "{icon:?}");
+        }
+        if available {
+            let nesw = documented_cursor(CursorIcon::NeswResize);
+            assert_ne!(nesw, documented_cursor(CursorIcon::NwseResize));
+        }
+    }
+
+    #[test]
+    fn other_cursors_are_left_to_the_regular_lookup() {
+        for icon in [CursorIcon::Default, CursorIcon::Help, CursorIcon::Wait, CursorIcon::Text] {
+            assert!(documented_cursor(icon).is_none(), "{icon:?}");
+        }
     }
 }

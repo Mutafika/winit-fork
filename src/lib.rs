@@ -154,6 +154,8 @@
 //! * `rwh_06`: Implement `raw-window-handle v0.6` traits.
 //! * `serde`: Enables serialization/deserialization of certain types with [Serde](https://crates.io/crates/serde).
 //! * `mint`: Enables mint (math interoperability standard types) conversions.
+//! * `private-apple-apis`: Use undocumented Apple APIs on macOS (window blur, some cursors,
+//!   Ctrl-Tab). The Mac App Store rejects apps built with it.
 //!
 //! See the [`platform`] module for documentation on platform-specific cargo
 //! features.

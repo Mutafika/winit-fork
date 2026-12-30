@@ -39,3 +39,7 @@ The migration guide could reference other migration examples in the current
 changelog entry.
 
 ## Unreleased
+
+### Changed
+
+- On macOS, `Window::set_blur`, some undocumented cursors and Ctrl-Tab / Ctrl-Esc handling now need the `private-apple-apis` feature. Without it the binary contains no undocumented Apple API, as the Mac App Store requires.

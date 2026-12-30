@@ -1,3 +1,14 @@
+> [!NOTE]
+> This is an **unofficial fork** of [rust-windowing/winit](https://github.com/rust-windowing/winit) 0.30.13,
+> for Mac App Store builds. Undocumented Apple APIs (window blur, a few cursors, Ctrl-Tab / Ctrl-Esc
+> handling) are compiled in only with the `private-apple-apis` feature, which is off by default. Nothing
+> else is changed. Please use upstream unless you need this, and report winit bugs there.
+>
+> ```toml
+> [patch.crates-io]
+> winit = { git = "https://github.com/Mutafika/winit-fork", tag = "v0.30.13-appstore.1" }
+> ```
+
 # winit - Cross-platform window creation and management in Rust
 
 [![Crates.io](https://img.shields.io/crates/v/winit.svg)](https://crates.io/crates/winit)
